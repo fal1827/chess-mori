@@ -1,0 +1,186 @@
+<title>チェスのもり</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="チェスのもり">
+<meta name="theme-color" content="#2f6b4f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&family=Mochiy+Pop+One&display=swap">
+<style>
+/*STYLE*/
+</style>
+
+<!-- コマの絵（白も黒も同じ形を使い、色はCSS変数で変える） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="pc-p" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="21" y="77" width="58" height="12" rx="6"/>
+        <path d="M32 78 C34 64 40 58 42 52 L58 52 C60 58 66 64 68 78 Z"/>
+        <rect x="35" y="46" width="30" height="9" rx="4.5"/>
+        <circle cx="50" cy="32" r="14"/>
+      </g>
+      <circle cx="45" cy="28" r="4" fill="var(--ph)"/>
+    </symbol>
+    <symbol id="pc-r" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="19" y="77" width="62" height="12" rx="6"/>
+        <path d="M31 78 L34 46 L66 46 L69 78 Z"/>
+        <path d="M25 46 V20 H35 V29 H44 V20 H56 V29 H65 V20 H75 V46 Z"/>
+      </g>
+      <path d="M36 58 H64 M35 68 H65" stroke="var(--pd)" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pc-n" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="19" y="77" width="62" height="12" rx="6"/>
+        <path d="M30 78 C33 69 39 63 43 58 L30 61 C22 62 15 57 17 50 L22 40 C28 29 37 22 47 18 L51 8 L59 18 C72 25 81 45 76 78 Z"/>
+      </g>
+      <circle cx="40" cy="34" r="4" fill="var(--pd)"/>
+      <circle cx="22" cy="49" r="2" fill="var(--pd)"/>
+      <path d="M62 24 C70 34 72 50 70 70" fill="none" stroke="var(--pd)" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pc-b" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="19" y="77" width="62" height="12" rx="6"/>
+        <path d="M38 78 L41 66 H59 L62 78 Z"/>
+        <path d="M50 20 C37 31 31 44 34 56 C36 63 42 67 50 67 C58 67 64 63 66 56 C69 44 63 31 50 20 Z"/>
+        <circle cx="50" cy="14" r="6"/>
+      </g>
+      <path d="M56 34 L46 47" stroke="var(--pd)" stroke-width="4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pc-q" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="19" y="77" width="62" height="12" rx="6"/>
+        <path d="M30 70 L18 34 L31 52 L34 25 L43 48 L50 21 L57 48 L66 25 L69 52 L82 34 L70 70 Z"/>
+        <rect x="27" y="66" width="46" height="11" rx="4"/>
+        <circle cx="18" cy="31" r="5"/><circle cx="34" cy="22" r="5"/><circle cx="50" cy="17" r="5"/>
+        <circle cx="66" cy="22" r="5"/><circle cx="82" cy="31" r="5"/>
+      </g>
+    </symbol>
+    <symbol id="pc-k" viewBox="0 0 100 100">
+      <g fill="var(--pf)" stroke="var(--ps)" stroke-width="4" stroke-linejoin="round">
+        <rect x="19" y="77" width="62" height="12" rx="6"/>
+        <path d="M44 8 H56 V15 H63 V26 H56 V33 H44 V26 H37 V15 H44 Z"/>
+        <path d="M28 70 C20 56 21 40 33 36 C41 34 47 39 50 45 C53 39 59 34 67 36 C79 40 80 56 72 70 Z"/>
+        <rect x="27" y="66" width="46" height="11" rx="4"/>
+      </g>
+      <path d="M50 45 V64" stroke="var(--pd)" stroke-width="3.5" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="star" viewBox="0 0 100 100">
+      <path d="M50 6 L62 36 L94 38 L69 58 L78 90 L50 72 L22 90 L31 58 L6 38 L38 36 Z" fill="var(--sun)" stroke="var(--sun-ink)" stroke-width="5" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="owl" viewBox="0 0 100 100">
+      <path d="M22 30 L30 12 L42 24 Q50 21 58 24 L70 12 L78 30 Q88 52 80 74 Q70 94 50 94 Q30 94 20 74 Q12 52 22 30 Z" fill="var(--owl)" stroke="var(--owl-ink)" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M32 62 Q50 50 68 62 Q68 86 50 88 Q32 86 32 62 Z" fill="var(--owl-belly)"/>
+      <circle cx="37" cy="44" r="12" fill="#fff" stroke="var(--owl-ink)" stroke-width="3.5"/>
+      <circle cx="63" cy="44" r="12" fill="#fff" stroke="var(--owl-ink)" stroke-width="3.5"/>
+      <circle class="owl-eye" cx="39" cy="45" r="5" fill="#1d2b3a"/>
+      <circle class="owl-eye" cx="61" cy="45" r="5" fill="#1d2b3a"/>
+      <path d="M45 54 L55 54 L50 63 Z" fill="var(--sun)" stroke="var(--owl-ink)" stroke-width="3" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <!-- ホーム -->
+  <section class="screen" id="screen-home">
+    <div class="home">
+      <header class="home-head">
+        <svg class="home-owl" aria-hidden="true"><use href="#owl"/></svg>
+        <div>
+          <h1 class="logo">チェスのもり</h1>
+          <p class="lead">ホーホー先生と いっしょに、チェスを 楽しく おぼえよう。</p>
+        </div>
+      </header>
+
+      <button class="resume" id="btn-resume" hidden>
+        <span class="resume-k">つづきから</span>
+        <span class="resume-v" id="resume-label"></span>
+      </button>
+
+      <div class="modes">
+        <button class="mode mode-2p" data-go="setup-2p">
+          <span class="mode-art" aria-hidden="true">
+            <svg class="mini mini-w"><use href="#pc-k"/></svg><svg class="mini mini-b flip"><use href="#pc-q"/></svg>
+          </span>
+          <span class="mode-t">ふたりで たいせん</span>
+          <span class="mode-d">iPadを まん中において、向かい合って あそぼう</span>
+        </button>
+        <button class="mode mode-cpu" data-go="setup-cpu">
+          <span class="mode-art" aria-hidden="true"><svg class="mini mini-w"><use href="#pc-n"/></svg><svg class="mini mini-o"><use href="#owl"/></svg></span>
+          <span class="mode-t">CPUと たいせん</span>
+          <span class="mode-d">4つの強さから えらべるよ。ひよこ から はじめよう</span>
+        </button>
+        <button class="mode mode-learn" data-go="learn">
+          <span class="mode-art" aria-hidden="true"><svg class="mini mini-w"><use href="#pc-p"/></svg><svg class="mini mini-s"><use href="#star"/></svg></span>
+          <span class="mode-t">れんしゅう</span>
+          <span class="mode-d">コマの動き方レッスンと、チェックメイトのパズル</span>
+        </button>
+      </div>
+
+      <div class="progress" id="home-progress"></div>
+
+      <div class="home-foot">
+        <button class="chip" data-go="rules">ルールの まとめ</button>
+        <button class="chip" data-go="settings">せってい</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- れんしゅうメニュー -->
+  <section class="screen" id="screen-learn" hidden>
+    <div class="page">
+      <div class="page-head">
+        <button class="back" data-go="home" aria-label="ホームにもどる">‹ ホーム</button>
+        <h2>れんしゅう</h2>
+      </div>
+      <h3 class="sec">コマの動き方レッスン</h3>
+      <div class="cards" id="lesson-list"></div>
+      <h3 class="sec">チェックメイト パズル <small>1手で決めよう</small></h3>
+      <div class="cards cards-sm" id="puzzle-list-1"></div>
+      <h3 class="sec">チェックメイト パズル <small>2手で決めよう</small></h3>
+      <div class="cards cards-sm" id="puzzle-list-2"></div>
+    </div>
+  </section>
+
+  <!-- ルールのまとめ -->
+  <section class="screen" id="screen-rules" hidden>
+    <div class="page">
+      <div class="page-head">
+        <button class="back" data-go="home" aria-label="ホームにもどる">‹ ホーム</button>
+        <h2>ルールの まとめ</h2>
+      </div>
+      <div class="rules" id="rules-body"></div>
+    </div>
+  </section>
+
+  <!-- 対局・レッスン共通の画面 -->
+  <section class="screen game" id="screen-game" hidden>
+    <div class="board-wrap" id="board-wrap">
+      <div class="board" id="board" role="grid" aria-label="チェス盤"></div>
+    </div>
+    <aside class="side" id="side">
+      <div class="pbar top" id="bar-top"></div>
+      <div class="coach" id="coach">
+        <svg class="coach-owl" aria-hidden="true"><use href="#owl"/></svg>
+        <p class="bubble" id="bubble" aria-live="polite"></p>
+      </div>
+      <div class="goalbox" id="goalbox" hidden></div>
+      <div class="movelist" id="movelist" aria-label="きふ"></div>
+      <div class="controls" id="controls"></div>
+      <div class="pbar bottom" id="bar-bottom"></div>
+    </aside>
+  </section>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="drag-ghost" id="ghost" hidden></div>
+
+<script>
+/*SCRIPTS*/
+</script>

@@ -1,0 +1,12 @@
+{
+  "name": "チェスのもり",
+  "short_name": "チェスのもり",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e4f0ea",
+  "theme_color": "#2f6b4f",
+  "icons": [{ "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}
