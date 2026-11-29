@@ -23,6 +23,7 @@ Input.handler = {
   wasSelected: false,
   flipped: () => (S ? S.flipped : false),
   pieceAt: (i) => S.g.b[i],
+  pieceTurn: (i) => (S && S.facing && E.colorOf(S.g.b[i]) === 'b' ? 180 : 0),
   down(i) {
     if (!S || S.busy || S.over || Modal.isOpen) return;
     const g = S.g, p = g.b[i];
@@ -70,7 +71,7 @@ function askPromo(ms, dropped) {
   const col = E.colorOf(ms[0].p);
   const html = `<h3>なにに 変身する？</h3><p>ポーンが いちばん奥に ついたよ！</p><div class="promo">` +
     ['q', 'r', 'b', 'n'].map(t => `<button data-pr="${t}" aria-label="${NAMES[t]}">${pieceSvg(col === 'w' ? t.toUpperCase() : t)}<span>${NAMES[t]}</span></button>`).join('') + '</div>';
-  const sh = Modal.open(html, { rotate: S.facing && col === 'b', locked: true });
+  const sh = Modal.open(html, { rotate: facingRot(col), locked: true });
   sh.querySelectorAll('[data-pr]').forEach(b => {
     b.onclick = () => { const m = ms.find(x => x.promo === b.dataset.pr); Modal.close(); commit(m, !dropped); };
   });
@@ -182,6 +183,44 @@ function renderMoves() {
   el.scrollTop = el.scrollHeight;
 }
 
+/* ---------- 向かい合わせの画面配置 ----------
+   iPadの短い辺どうしで向かい合う。縦向きなら上下、横向きなら左右に すわる */
+const SIDE_ORDER = ['bar-top', 'coach', 'goalbox', 'movelist', 'controls', 'bar-bottom'];
+function isLandFacing() { return !!(S && S.facing) && $('#screen-game').classList.contains('land'); }
+/* ダイアログを その色の人へ向けるための回転 */
+function facingRot(col) {
+  if (!S || !S.facing) return '';
+  if (isLandFacing()) return col === 'w' ? 'rm90' : 'r90';
+  return col === 'b' ? 'rot' : '';
+}
+function layoutGame() {
+  const gs = $('#screen-game');
+  const facing = !!(S && S.facing);
+  const land = facing && window.innerWidth > window.innerHeight;
+  gs.classList.toggle('facing', facing);
+  gs.classList.toggle('land', land);
+  Board.rot = land ? -90 : 0;
+  const sl = $('#strip-l'), sr = $('#strip-r'), sli = $('#strip-l-in'), sri = $('#strip-r-in');
+  if (land) {
+    // 黒は左の辺、白は右の辺。盤に近い側に名前、手もとに ボタン
+    if ($('#bar-top').parentNode !== sli) { sli.appendChild($('#bar-top')); sri.append($('#bar-bottom'), $('#controls')); }
+    sl.hidden = false; sr.hidden = false;
+    const cs = getComputedStyle(gs);
+    const W = gs.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = gs.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const gap = 12, minSide = 150;
+    const bs = Math.floor(Math.max(200, Math.min(H, W - 2 * (minSide + gap))));
+    const sw = Math.floor((W - bs - 2 * gap) / 2);
+    gs.style.gridTemplateColumns = `${sw}px ${bs}px ${sw}px`;
+    for (const el of [sli, sri]) { el.style.width = bs + 'px'; el.style.height = sw + 'px'; }
+  } else {
+    if ($('#bar-top').parentNode !== $('#side')) { const side = $('#side'); for (const id of SIDE_ORDER) side.appendChild($('#' + id)); }
+    sl.hidden = true; sr.hidden = true;
+    gs.style.gridTemplateColumns = '';
+  }
+  Board.fit();
+}
+
 function renderControls(list) {
   $('#controls').innerHTML = list.map(b =>
     `<button class="btn ${b.cls || ''}" data-act="${b.act}">${b.label}${b.small ? `<small>${b.small}</small>` : ''}</button>`).join('');
@@ -203,7 +242,7 @@ const GameMode = {
   comment(m, mover, st) {
     const g = S.g, next = g.turn, t = (g.b[m.to] || m.p).toLowerCase();
     if (st.check) {
-      Board.flash('チェック！');
+      Board.flash('チェック！', S.facing && next === 'b');
       say(`<b>チェック！</b> ${S.names[next] === 'あなた' ? 'きみ' : CNAME[next]}の キングが ねらわれているよ。にげる・ふせぐ・とる のどれかで 守ろう。`, 'warn', next);
       if (S.facing) say(`チェックを かけたよ！`, 'good', mover);
       return;
@@ -312,7 +351,7 @@ function gameMenu() {
       <button class="opt" data-m="resign">こうさんする</button>
       ${cpu ? '<button class="opt" data-m="settings">せってい</button>' : '<button class="opt" data-m="draw">引き分けにする<small>ふたりが いいよと 言ったら</small></button>'}
     </div>
-    <div class="sheet-actions"><button class="btn green" data-m="home">ホームへ<small>あとで つづきから できるよ</small></button></div>`);
+    <div class="sheet-actions"><button class="btn green" data-m="home">ホームへ<small>あとで つづきから できるよ</small></button></div>`, { rotate: facingRot('w') });
   sh.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const k = b.dataset.m;
     if (k === 'resume') Modal.close();

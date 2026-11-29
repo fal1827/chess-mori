@@ -381,6 +381,27 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--hint);
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+/* 横向きの向かい合わせ：iPadの短い辺どうしで向かい合う。
+   白は右の辺、黒は左の辺にすわる。盤は -90度 回して、白の1段目を右に置く */
+.strip { position: relative; min-width: 0; min-height: 0; }
+.strip[hidden] { display: none; }
+.strip-in { position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; }
+.strip-l .strip-in { transform: translate(-50%, -50%) rotate(90deg); }
+.strip-r .strip-in { transform: translate(-50%, -50%) rotate(-90deg); }
+.game.facing.land {
+  grid-template-rows: minmax(0, 1fr); grid-template-areas: "sl board sr"; gap: 12px;
+}
+.game.facing.land .side { display: none; }
+.game.facing.land .strip-l { grid-area: sl; }
+.game.facing.land .strip-r { grid-area: sr; }
+.game.facing.land #bar-top { transform: none; }
+.game.facing.land .controls { max-width: none; }
+.game.facing.land .board { transform: rotate(-90deg); }
+.sheet.r90 { transform: rotate(90deg); animation: none; }
+.sheet.rm90 { transform: rotate(-90deg); animation: none; }
+.big-flash span { display: inline-block; }
+.big-flash.r180 span { transform: rotate(180deg); }
+
 </style>
 
 </head>
@@ -545,6 +566,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--hint);
       <div class="controls" id="controls"></div>
       <div class="pbar bottom" id="bar-bottom"></div>
     </aside>
+    <!-- 横向きの向かい合わせ：左右の短い辺に すわった2人へ向けた帯 -->
+    <div class="strip strip-l" id="strip-l" hidden><div class="strip-in" id="strip-l-in"></div></div>
+    <div class="strip strip-r" id="strip-r" hidden><div class="strip-in" id="strip-r-in"></div></div>
   </section>
 </div>
 
@@ -1256,6 +1280,7 @@ const AI = {
 const boardEl = $('#board');
 const Board = {
   size: 320,
+  rot: 0, // 横向きの向かい合わせでは -90（盤ごと回す）
   disp(i, flipped) { const d = flipped ? 63 - i : i; return [d & 7, d >> 3]; },
   fit() {
     const wrap = $('#board-wrap');
@@ -1265,7 +1290,10 @@ const Board = {
   },
   idxAt(x, y, flipped) {
     const r = boardEl.getBoundingClientRect();
-    const cx = Math.floor((x - r.left) / (r.width / 8)), cy = Math.floor((y - r.top) / (r.height / 8));
+    let lx = x - r.left, ly = y - r.top;
+    // 盤を -90度 回しているときは、画面上の位置を 盤の向きに もどす
+    if (this.rot === -90) { const t = lx; lx = r.width - ly; ly = t; }
+    const cx = Math.floor(lx / (r.width / 8)), cy = Math.floor(ly / (r.height / 8));
     if (cx < 0 || cx > 7 || cy < 0 || cy > 7) return -1;
     const d = cy * 8 + cx;
     return flipped ? 63 - d : d;
@@ -1309,9 +1337,12 @@ const Board = {
       }
     }
   },
-  flash(text) {
+  flash(text, upsideDown) {
     const f = document.createElement('div');
-    f.className = 'big-flash'; f.textContent = text;
+    f.className = 'big-flash' + (upsideDown ? ' r180' : '');
+    const s = document.createElement('span');
+    s.textContent = text;
+    f.appendChild(s);
     boardEl.appendChild(f);
     setTimeout(() => f.remove(), 1200);
   }
@@ -1342,6 +1373,9 @@ const Input = {
         const sz = boardEl.clientWidth / 8;
         ghost.style.width = sz + 'px'; ghost.style.height = sz + 'px';
         ghost.innerHTML = pieceSvg(this.handler.pieceAt(d.from));
+        // 持ち上げたコマも、盤の上と 同じ向きで見せる
+        const deg = Board.rot + (this.handler.pieceTurn ? this.handler.pieceTurn(d.from) : 0);
+        ghost.style.transform = `translate(-50%, -50%) scale(1.15) rotate(${deg}deg)`;
         ghost.hidden = false;
         const el = boardEl.querySelector(`[data-i="${d.from}"] .piece`);
         if (el) el.classList.add('lifted');
@@ -1371,7 +1405,9 @@ const Modal = {
   onClose: null,
   open(html, opts) {
     const m = $('#modal'), s = $('#sheet');
-    s.className = 'sheet' + (opts && opts.rotate ? ' rot' : '');
+    // rotate: true か 'rot' で180度、'r90' / 'rm90' で 左右の辺に すわった人へ向ける
+    const rot = opts && opts.rotate ? (opts.rotate === true ? 'rot' : opts.rotate) : '';
+    s.className = 'sheet' + (rot ? ' ' + rot : '');
     s.innerHTML = html;
     m.hidden = false;
     this.onClose = (opts && opts.onClose) || null;
@@ -1453,6 +1489,7 @@ Input.handler = {
   wasSelected: false,
   flipped: () => (S ? S.flipped : false),
   pieceAt: (i) => S.g.b[i],
+  pieceTurn: (i) => (S && S.facing && E.colorOf(S.g.b[i]) === 'b' ? 180 : 0),
   down(i) {
     if (!S || S.busy || S.over || Modal.isOpen) return;
     const g = S.g, p = g.b[i];
@@ -1500,7 +1537,7 @@ function askPromo(ms, dropped) {
   const col = E.colorOf(ms[0].p);
   const html = `<h3>なにに 変身する？</h3><p>ポーンが いちばん奥に ついたよ！</p><div class="promo">` +
     ['q', 'r', 'b', 'n'].map(t => `<button data-pr="${t}" aria-label="${NAMES[t]}">${pieceSvg(col === 'w' ? t.toUpperCase() : t)}<span>${NAMES[t]}</span></button>`).join('') + '</div>';
-  const sh = Modal.open(html, { rotate: S.facing && col === 'b', locked: true });
+  const sh = Modal.open(html, { rotate: facingRot(col), locked: true });
   sh.querySelectorAll('[data-pr]').forEach(b => {
     b.onclick = () => { const m = ms.find(x => x.promo === b.dataset.pr); Modal.close(); commit(m, !dropped); };
   });
@@ -1612,6 +1649,44 @@ function renderMoves() {
   el.scrollTop = el.scrollHeight;
 }
 
+/* ---------- 向かい合わせの画面配置 ----------
+   iPadの短い辺どうしで向かい合う。縦向きなら上下、横向きなら左右に すわる */
+const SIDE_ORDER = ['bar-top', 'coach', 'goalbox', 'movelist', 'controls', 'bar-bottom'];
+function isLandFacing() { return !!(S && S.facing) && $('#screen-game').classList.contains('land'); }
+/* ダイアログを その色の人へ向けるための回転 */
+function facingRot(col) {
+  if (!S || !S.facing) return '';
+  if (isLandFacing()) return col === 'w' ? 'rm90' : 'r90';
+  return col === 'b' ? 'rot' : '';
+}
+function layoutGame() {
+  const gs = $('#screen-game');
+  const facing = !!(S && S.facing);
+  const land = facing && window.innerWidth > window.innerHeight;
+  gs.classList.toggle('facing', facing);
+  gs.classList.toggle('land', land);
+  Board.rot = land ? -90 : 0;
+  const sl = $('#strip-l'), sr = $('#strip-r'), sli = $('#strip-l-in'), sri = $('#strip-r-in');
+  if (land) {
+    // 黒は左の辺、白は右の辺。盤に近い側に名前、手もとに ボタン
+    if ($('#bar-top').parentNode !== sli) { sli.appendChild($('#bar-top')); sri.append($('#bar-bottom'), $('#controls')); }
+    sl.hidden = false; sr.hidden = false;
+    const cs = getComputedStyle(gs);
+    const W = gs.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const H = gs.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const gap = 12, minSide = 150;
+    const bs = Math.floor(Math.max(200, Math.min(H, W - 2 * (minSide + gap))));
+    const sw = Math.floor((W - bs - 2 * gap) / 2);
+    gs.style.gridTemplateColumns = `${sw}px ${bs}px ${sw}px`;
+    for (const el of [sli, sri]) { el.style.width = bs + 'px'; el.style.height = sw + 'px'; }
+  } else {
+    if ($('#bar-top').parentNode !== $('#side')) { const side = $('#side'); for (const id of SIDE_ORDER) side.appendChild($('#' + id)); }
+    sl.hidden = true; sr.hidden = true;
+    gs.style.gridTemplateColumns = '';
+  }
+  Board.fit();
+}
+
 function renderControls(list) {
   $('#controls').innerHTML = list.map(b =>
     `<button class="btn ${b.cls || ''}" data-act="${b.act}">${b.label}${b.small ? `<small>${b.small}</small>` : ''}</button>`).join('');
@@ -1633,7 +1708,7 @@ const GameMode = {
   comment(m, mover, st) {
     const g = S.g, next = g.turn, t = (g.b[m.to] || m.p).toLowerCase();
     if (st.check) {
-      Board.flash('チェック！');
+      Board.flash('チェック！', S.facing && next === 'b');
       say(`<b>チェック！</b> ${S.names[next] === 'あなた' ? 'きみ' : CNAME[next]}の キングが ねらわれているよ。にげる・ふせぐ・とる のどれかで 守ろう。`, 'warn', next);
       if (S.facing) say(`チェックを かけたよ！`, 'good', mover);
       return;
@@ -1742,7 +1817,7 @@ function gameMenu() {
       <button class="opt" data-m="resign">こうさんする</button>
       ${cpu ? '<button class="opt" data-m="settings">せってい</button>' : '<button class="opt" data-m="draw">引き分けにする<small>ふたりが いいよと 言ったら</small></button>'}
     </div>
-    <div class="sheet-actions"><button class="btn green" data-m="home">ホームへ<small>あとで つづきから できるよ</small></button></div>`);
+    <div class="sheet-actions"><button class="btn green" data-m="home">ホームへ<small>あとで つづきから できるよ</small></button></div>`, { rotate: facingRot('w') });
   sh.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const k = b.dataset.m;
     if (k === 'resume') Modal.close();
@@ -2103,8 +2178,8 @@ function puzzleClear() {
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + name; });
   if (name === 'game') {
-    $('#screen-game').classList.toggle('facing', !!(S && S.facing));
-    requestAnimationFrame(() => Board.fit());
+    layoutGame();
+    requestAnimationFrame(() => layoutGame());
   }
 }
 
@@ -2201,7 +2276,7 @@ function setup2p() {
   const st = { sit: 'facing', clock: '0', flip: 'no' };
   const sh = Modal.open(`<h3>ふたりで たいせん</h3>
     <div class="field"><span class="field-k">すわりかた</span>
-      ${segHtml('sit', [{ v: 'facing', l: '向かい合わせ', s: 'iPadを 平らに おく' }, { v: 'side', l: 'となり同士', s: '同じ向きから 見る' }], st.sit)}</div>
+      ${segHtml('sit', [{ v: 'facing', l: '向かい合わせ', s: 'iPadを 平らにおいて 短い辺どうしで' }, { v: 'side', l: 'となり同士', s: '同じ向きから 見る' }], st.sit)}</div>
     <div class="field" id="f-flip" hidden><span class="field-k">ばんごとに 盤を回す</span>
       ${segHtml('flip', [{ v: 'no', l: '回さない' }, { v: 'yes', l: '回す', s: '手番の人が 手前' }], st.flip)}</div>
     <div class="field"><span class="field-k">持ち時間</span>
@@ -2248,7 +2323,8 @@ function openSettings() {
       ${segHtml('board', [{ v: 'mori', l: 'もり' }, { v: 'ki', l: 'き' }, { v: 'umi', l: 'うみ' }], s.board)}</div>
     <div class="field"><span class="field-k">きろく</span>
       <div id="reset-area"><button class="btn sm" data-x="reset">★や 勝ちの きろくを 消す</button></div></div>
-    <div class="sheet-actions"><button class="btn primary" data-x="close" data-autofocus>とじる</button></div>`);
+    <div class="sheet-actions"><button class="btn primary" data-x="close" data-autofocus>とじる</button></div>`,
+    { rotate: $('#screen-game').hidden ? '' : facingRot('w') });
   sh.querySelectorAll('.sw').forEach(b => b.onclick = () => {
     s[b.dataset.k] = !s[b.dataset.k]; b.setAttribute('aria-checked', String(s[b.dataset.k])); Store.save();
     Sound.unlock(); Sound.play('tap');
@@ -2302,7 +2378,8 @@ function init() {
   });
   $('#btn-resume').onclick = () => { const sv = Store.data.save; if (sv) startGame(sv.opts, sv); };
   if (window.ResizeObserver) new ResizeObserver(() => Board.fit()).observe($('#board-wrap'));
-  window.addEventListener('resize', () => Board.fit());
+  // 縦横が変わったら、向かい合わせの配置も 組みなおす
+  window.addEventListener('resize', () => { if (!$('#screen-game').hidden) layoutGame(); else Board.fit(); });
 }
 init();
 

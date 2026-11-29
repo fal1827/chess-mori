@@ -214,8 +214,8 @@ function puzzleClear() {
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== 'screen-' + name; });
   if (name === 'game') {
-    $('#screen-game').classList.toggle('facing', !!(S && S.facing));
-    requestAnimationFrame(() => Board.fit());
+    layoutGame();
+    requestAnimationFrame(() => layoutGame());
   }
 }
 
@@ -312,7 +312,7 @@ function setup2p() {
   const st = { sit: 'facing', clock: '0', flip: 'no' };
   const sh = Modal.open(`<h3>ふたりで たいせん</h3>
     <div class="field"><span class="field-k">すわりかた</span>
-      ${segHtml('sit', [{ v: 'facing', l: '向かい合わせ', s: 'iPadを 平らに おく' }, { v: 'side', l: 'となり同士', s: '同じ向きから 見る' }], st.sit)}</div>
+      ${segHtml('sit', [{ v: 'facing', l: '向かい合わせ', s: 'iPadを 平らにおいて 短い辺どうしで' }, { v: 'side', l: 'となり同士', s: '同じ向きから 見る' }], st.sit)}</div>
     <div class="field" id="f-flip" hidden><span class="field-k">ばんごとに 盤を回す</span>
       ${segHtml('flip', [{ v: 'no', l: '回さない' }, { v: 'yes', l: '回す', s: '手番の人が 手前' }], st.flip)}</div>
     <div class="field"><span class="field-k">持ち時間</span>
@@ -359,7 +359,8 @@ function openSettings() {
       ${segHtml('board', [{ v: 'mori', l: 'もり' }, { v: 'ki', l: 'き' }, { v: 'umi', l: 'うみ' }], s.board)}</div>
     <div class="field"><span class="field-k">きろく</span>
       <div id="reset-area"><button class="btn sm" data-x="reset">★や 勝ちの きろくを 消す</button></div></div>
-    <div class="sheet-actions"><button class="btn primary" data-x="close" data-autofocus>とじる</button></div>`);
+    <div class="sheet-actions"><button class="btn primary" data-x="close" data-autofocus>とじる</button></div>`,
+    { rotate: $('#screen-game').hidden ? '' : facingRot('w') });
   sh.querySelectorAll('.sw').forEach(b => b.onclick = () => {
     s[b.dataset.k] = !s[b.dataset.k]; b.setAttribute('aria-checked', String(s[b.dataset.k])); Store.save();
     Sound.unlock(); Sound.play('tap');
@@ -413,6 +414,7 @@ function init() {
   });
   $('#btn-resume').onclick = () => { const sv = Store.data.save; if (sv) startGame(sv.opts, sv); };
   if (window.ResizeObserver) new ResizeObserver(() => Board.fit()).observe($('#board-wrap'));
-  window.addEventListener('resize', () => Board.fit());
+  // 縦横が変わったら、向かい合わせの配置も 組みなおす
+  window.addEventListener('resize', () => { if (!$('#screen-game').hidden) layoutGame(); else Board.fit(); });
 }
 init();

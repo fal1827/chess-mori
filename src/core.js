@@ -105,6 +105,7 @@ const AI = {
 const boardEl = $('#board');
 const Board = {
   size: 320,
+  rot: 0, // 横向きの向かい合わせでは -90（盤ごと回す）
   disp(i, flipped) { const d = flipped ? 63 - i : i; return [d & 7, d >> 3]; },
   fit() {
     const wrap = $('#board-wrap');
@@ -114,7 +115,10 @@ const Board = {
   },
   idxAt(x, y, flipped) {
     const r = boardEl.getBoundingClientRect();
-    const cx = Math.floor((x - r.left) / (r.width / 8)), cy = Math.floor((y - r.top) / (r.height / 8));
+    let lx = x - r.left, ly = y - r.top;
+    // 盤を -90度 回しているときは、画面上の位置を 盤の向きに もどす
+    if (this.rot === -90) { const t = lx; lx = r.width - ly; ly = t; }
+    const cx = Math.floor(lx / (r.width / 8)), cy = Math.floor(ly / (r.height / 8));
     if (cx < 0 || cx > 7 || cy < 0 || cy > 7) return -1;
     const d = cy * 8 + cx;
     return flipped ? 63 - d : d;
@@ -158,9 +162,12 @@ const Board = {
       }
     }
   },
-  flash(text) {
+  flash(text, upsideDown) {
     const f = document.createElement('div');
-    f.className = 'big-flash'; f.textContent = text;
+    f.className = 'big-flash' + (upsideDown ? ' r180' : '');
+    const s = document.createElement('span');
+    s.textContent = text;
+    f.appendChild(s);
     boardEl.appendChild(f);
     setTimeout(() => f.remove(), 1200);
   }
@@ -191,6 +198,9 @@ const Input = {
         const sz = boardEl.clientWidth / 8;
         ghost.style.width = sz + 'px'; ghost.style.height = sz + 'px';
         ghost.innerHTML = pieceSvg(this.handler.pieceAt(d.from));
+        // 持ち上げたコマも、盤の上と 同じ向きで見せる
+        const deg = Board.rot + (this.handler.pieceTurn ? this.handler.pieceTurn(d.from) : 0);
+        ghost.style.transform = `translate(-50%, -50%) scale(1.15) rotate(${deg}deg)`;
         ghost.hidden = false;
         const el = boardEl.querySelector(`[data-i="${d.from}"] .piece`);
         if (el) el.classList.add('lifted');
@@ -220,7 +230,9 @@ const Modal = {
   onClose: null,
   open(html, opts) {
     const m = $('#modal'), s = $('#sheet');
-    s.className = 'sheet' + (opts && opts.rotate ? ' rot' : '');
+    // rotate: true か 'rot' で180度、'r90' / 'rm90' で 左右の辺に すわった人へ向ける
+    const rot = opts && opts.rotate ? (opts.rotate === true ? 'rot' : opts.rotate) : '';
+    s.className = 'sheet' + (rot ? ' ' + rot : '');
     s.innerHTML = html;
     m.hidden = false;
     this.onClose = (opts && opts.onClose) || null;
