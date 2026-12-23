@@ -17,12 +17,17 @@ iPadのSafariで開いて、共有ボタンから「ホーム画面に追加」�
 | `src/data.js` | レッスンとパズルのデータ |
 | `src/core.js` `src/play.js` `src/learn.js` | 画面と操作 |
 | `src/style.css` `src/index.html` | 見た目とHTMLのひな形 |
+| `test/` | 自動テスト（ルールとCPU・パズルとレッスン・画面） |
+| `.github/workflows/publish.yml` | テストに合格したら公開する設定 |
 
 ## 直すとき
 
 1. `src/` の中のファイルを直す
-2. `node src/build.js` を実行すると `index.html` が作り直される
-3. `node serve.js` を実行して http://localhost:5178/ で確認する
-4. GitHub に push すると、数分で公開ページに反映される
+2. `npm test` を実行する（`index.html` を作り直して、すべてのテストを動かす。30秒ほど）
+3. `npm start` を実行して http://localhost:5178/ で見た目を確認する
+4. GitHub に push すると、もう一度テストが動き、**合格した時だけ**公開ページに反映される
+
+テストに落ちた時は公開されず、前の版がそのまま残ります。結果は GitHub の「Actions」で見られます。
+テストには Node.js 22 以上と、Chrome か Edge が必要です。追加のインストールは要りません。
 
 遊んだ記録（★やパズル、CPUに勝った回数）は、それぞれの端末のブラウザに保存されます。

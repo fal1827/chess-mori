@@ -1,0 +1,51 @@
+# main に push されたら、テストして、合格した時だけ GitHub Pages に公開する
+name: テストして公開
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: テスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: 組み立てて、すべてのテストを動かす
+        run: npm test
+      - name: 公開するファイルだけを集める
+        run: |
+          mkdir _site
+          cp index.html apple-touch-icon.png manifest.webmanifest _site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publish:
+    name: 公開
+    # テストに落ちたら、ここには進まない（今の公開ページがそのまま残る）
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
