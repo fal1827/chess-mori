@@ -381,3 +381,15 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--hint);
 .sheet.rm90 { transform: rotate(-90deg); animation: none; }
 .big-flash span { display: inline-block; }
 .big-flash.r180 span { transform: rotate(180deg); }
+
+/* スマホ（縦でも横でも）：名前と説明を1段目、時計とボタンを2段目にして、文がつぶれないようにする */
+@media (max-width: 520px), (max-height: 520px) {
+  .game.facing .pbar { flex-wrap: wrap; row-gap: 4px; }
+  .game.facing .pb-main { flex: 1 1 calc(100% - 50px); }
+  .game.facing .pb-clock { margin-left: auto; }
+}
+/* スマホの横向きは高さが足りないので、きふの欄をかくして、名前の帯とボタンを画面に収める */
+@media (max-height: 520px) {
+  .movelist { display: none; }
+  #bar-bottom { margin-top: auto; }
+}

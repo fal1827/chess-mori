@@ -402,6 +402,18 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--hint);
 .big-flash span { display: inline-block; }
 .big-flash.r180 span { transform: rotate(180deg); }
 
+/* スマホ（縦でも横でも）：名前と説明を1段目、時計とボタンを2段目にして、文がつぶれないようにする */
+@media (max-width: 520px), (max-height: 520px) {
+  .game.facing .pbar { flex-wrap: wrap; row-gap: 4px; }
+  .game.facing .pb-main { flex: 1 1 calc(100% - 50px); }
+  .game.facing .pb-clock { margin-left: auto; }
+}
+/* スマホの横向きは高さが足りないので、きふの欄をかくして、名前の帯とボタンを画面に収める */
+@media (max-height: 520px) {
+  .movelist { display: none; }
+  #bar-bottom { margin-top: auto; }
+}
+
 </style>
 
 </head>
@@ -1155,7 +1167,7 @@ const LESSONS = [
 const PUZZLES = [
   { id: 'm1', n: 1, fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', name: 'いちばん後ろの列', hint: 'ルークを 黒のキングと 同じ列へ。' },
   { id: 'm2', n: 1, fen: '4k3/8/4K3/8/8/8/8/R7 w - - 0 1', name: 'キングと 協力', hint: '白のキングが にげ道を ふさいでいるよ。' },
-  { id: 'm3', n: 1, fen: 'k7/8/1K6/8/8/8/8/7Q w - - 0 1', name: 'クイーンの いちげき', hint: 'クイーンは 長い ななめも 使えるよ。' },
+  { id: 'm3', n: 1, fen: 'k7/8/1K6/8/8/8/1Q6/8 w - - 0 1', name: 'クイーンの いちげき', hint: 'クイーンは 長い ななめも 使えるよ。' },
   { id: 'm4', n: 1, fen: '7k/R7/8/8/8/8/8/1R5K w - - 0 1', name: 'はしごの ルーク', hint: '1つのルークが 7の列を ふさいでいるよ。' },
   { id: 'm5', n: 1, fen: 'k7/2P5/1K6/8/8/8/8/8 w - - 0 1', name: '変身して メイト', hint: 'ポーンが 奥まで 進めるよ。' },
   { id: 'm6', n: 1, fen: '6k1/8/5P1Q/8/8/8/8/6K1 w - - 0 1', name: 'ポーンが 守る', hint: 'ポーンに 守られたマスへ クイーンを。' },
