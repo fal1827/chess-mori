@@ -102,6 +102,12 @@ async function openPage(size) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
       await page.run(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     },
+    /* iPadのような、2本指で拡大できるタッチ端末としてふるまう */
+    async asTablet([width, height]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, sessionId);
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
+      await page.load();
+    },
     async load() {
       await send('Page.navigate', { url: `${base}?${++seq}` }, sessionId);
       await page.until(() => document.readyState === 'complete' && location.protocol === 'http:', 'ページの読みこみ');
@@ -111,6 +117,25 @@ async function openPage(size) {
       const r = document.querySelector(`#board [data-i="${E.sqIndex(n)}"]`).getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2];
     }, name),
+    /* 2本指でつまむ動き。factor が1より大きいと拡大、小さいと縮小。終わったあとの倍率を返す */
+    async pinch([x, y], factor) {
+      const from = factor > 1 ? 30 : 30 / factor, to = factor > 1 ? 30 * factor : 30;
+      const touch = (type, d) => send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x, y: y - d, id: 0 }, { x, y: y + d, id: 1 }] : [] }, sessionId);
+      await touch('touchStart', from);
+      for (let i = 1; i <= 12; i++) { await touch('touchMove', from + (to - from) * i / 12); await sleep(16); }
+      await touch('touchEnd');
+      await sleep(150);
+      return page.run(() => visualViewport.scale);
+    },
+    /* 指1本で上へなぞる */
+    async swipeUp([x, y], distance) {
+      const touch = (type, d) => send('Input.dispatchTouchEvent', { type, touchPoints: d === undefined ? [] : [{ x, y: y - d }] }, sessionId);
+      await touch('touchStart', 0);
+      for (let i = 1; i <= 10; i++) { await touch('touchMove', distance * i / 10); await sleep(16); }
+      await touch('touchEnd');
+      await sleep(150);
+    },
+    zoom: (factor) => send('Emulation.setPageScaleFactor', { pageScaleFactor: factor }, sessionId),
     async tap(name) { const p = await page.square(name); await page.mouse('mousePressed', p); await page.mouse('mouseReleased', p); },
     async drag(from, to) {
       const a = await page.square(from), b = await page.square(to);
@@ -128,6 +153,16 @@ async function openPage(size) {
 }
 
 const LAND = [1180, 820], PORT = [820, 1180];
+/* それぞれの場所を2本指で広げてみて、拡大されてしまった場所の名前を返す */
+async function zoomedPlaces(p, places) {
+  const zoomed = [];
+  for (const [name, selector] of Object.entries(places)) {
+    const center = await p.run((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, selector);
+    const scale = await p.pinch(center, 2.5);
+    if (scale > 1.01) { zoomed.push(`${name}（${scale.toFixed(1)}倍）`); await p.zoom(1); }
+  }
+  return zoomed;
+}
 const chunk = (list, n) => Array.from({ length: n }, (_, k) => list.filter((_, i) => i % n === k));
 
 const CASES = {
@@ -187,6 +222,43 @@ const CASES = {
     assert.equal(await p.run(() => document.querySelector('#btn-resume').hidden), false);
     await p.run(() => document.querySelector('#btn-resume').click());
     assert.equal(await p.run(() => S.g.sanList.join(' ')), 'e4 c5');
+  },
+
+  '2本指でさわっても拡大しない（ホーム・れんしゅう・CPU対戦）': async (p) => {
+    await p.asTablet(LAND);
+    const zoomed = await zoomedPlaces(p, { ホーム: '.mode' });
+    await p.run(() => showLearn());
+    zoomed.push(...await zoomedPlaces(p, { れんしゅう: '#lesson-list' }));
+    await p.run(() => startGame({ kind: 'cpu', level: 1, human: 'w' }));
+    zoomed.push(...await zoomedPlaces(p, { 盤: '#board', きふ: '#movelist', ボタン: '#controls' }));
+    assert.deepEqual(zoomed, []);
+  },
+
+  '2本指でさわっても拡大しない（向かい合わせ・メニュー）': async (p) => {
+    await p.asTablet(LAND);
+    await p.run(() => startGame({ kind: '2p', facing: true, clock: 0 }));
+    const zoomed = await zoomedPlaces(p, { 盤: '#board', くろの帯: '#bar-top', しろの帯: '#bar-bottom' });
+    await p.run(() => gameMenu());
+    zoomed.push(...await zoomedPlaces(p, { メニュー: '#sheet' }));
+    assert.deepEqual(zoomed, []);
+  },
+
+  '指1本のスクロールは、今までどおりできる': async (p) => {
+    await p.asTablet(LAND);
+    await p.run(() => showLearn());
+    await p.swipeUp([590, 600], 200);
+    assert.ok(await p.run(() => document.querySelector('#screen-learn').scrollTop) > 50, 'れんしゅうの画面がスクロールしない');
+  },
+
+  'もし拡大された状態になっても、盤の上でつまめば元にもどせる': async (p) => {
+    await p.asTablet(LAND);
+    await p.run(() => startGame({ kind: '2p', facing: true, clock: 0 }));
+    await p.zoom(2.5);
+    await p.until(() => visualViewport.scale > 2, '拡大');
+    assert.ok(await p.pinch([590, 410], 0.2) < 1.01, '拡大されたまま、もどせない');
+    await p.tap('e2'); await p.tap('e4');
+    assert.equal(await p.run(() => S.g.sanList.join(' ')), 'e4', 'もどしたあと、コマが動かせない');
+    assert.ok(await p.pinch([590, 410], 2.5) < 1.01, 'もどしたあと、また拡大できてしまう');
   },
 
   'どの画面サイズでも、盤とボタンがはみ出したり重なったりしない': async (p) => {
@@ -262,7 +334,8 @@ test('画面', { skip: BROWSER || process.env.CI ? false : 'Chrome か Edge が�
   try {
     await start();
     // 4つのタブで手分けして動かす
-    const jobs = Object.entries(CASES);
+    // ONLY=ことば で、名前にその言葉が入ったものだけを試せる
+    const jobs = Object.entries(CASES).filter(([name]) => name.includes(process.env.ONLY || ''));
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let job; (job = jobs.shift());) {
         await t.test(job[0], async () => {

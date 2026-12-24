@@ -390,6 +390,7 @@ function init() {
   applyBoardTheme();
   AI.init();
   Input.init();
+  Zoom.init();
   renderHome();
   renderRules();
   document.addEventListener('click', (e) => {

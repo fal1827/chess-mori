@@ -40,9 +40,14 @@ html, body { height: 100%; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--font-b); font-size: 16px; line-height: 1.6;
   overflow: hidden; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
-  -webkit-touch-callout: none; touch-action: manipulation;
+  -webkit-touch-callout: none;
 }
-button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+/* 指でのスクロールだけを許し、2本指やダブルタップの拡大は止める（うっかり拡大して、盤しか見えなくなるのを防ぐ）。
+   スクロールする要素は親の指定を引きつがないので、すべての要素に書く */
+* { touch-action: pan-x pan-y; }
+/* それでも拡大されている間は、盤の上でも つまんで元にもどせるようにする（core.js の Zoom が付けはずしする） */
+html.zoomed, html.zoomed * { touch-action: auto !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--hint); outline-offset: 2px; }
 #app { height: 100%; }
 .screen { height: 100%; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; }

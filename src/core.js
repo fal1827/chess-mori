@@ -225,6 +225,25 @@ const Input = {
   }
 };
 
+/* ---------- うっかり拡大の防止 ----------
+   ふだんは 2本指の拡大を止める（CSSの touch-action と、Safari用の gesturestart の両方）。
+   何かの理由で拡大された状態になったら 止めるのをやめて、どこをつまんでも元の大きさにもどせるようにする */
+const Zoom = {
+  on: false,
+  check() {
+    this.on = !!window.visualViewport && visualViewport.scale > 1.01;
+    document.documentElement.classList.toggle('zoomed', this.on);
+  },
+  init() {
+    for (const type of ['gesturestart', 'gesturechange']) {
+      document.addEventListener(type, (e) => { if (!this.on) e.preventDefault(); }, { passive: false });
+    }
+    if (window.visualViewport) visualViewport.addEventListener('resize', () => this.check());
+    window.addEventListener('pageshow', () => this.check());
+    this.check();
+  }
+};
+
 /* ---------- ダイアログ・トースト・紙ふぶき ---------- */
 const Modal = {
   onClose: null,
